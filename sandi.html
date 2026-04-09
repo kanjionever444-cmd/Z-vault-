@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Z-Password · Manajer Sandi</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0a0f1e, #0a1a2a);
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .card {
+            background: rgba(26, 26, 46, 0.95);
+            border-radius: 28px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid #00ff88;
+        }
+        h1 { color: #00ff88; text-align: center; margin-bottom: 24px; }
+        h2 { color: #00ff88; margin-bottom: 18px; border-left: 4px solid #00ff88; padding-left: 12px; }
+        input {
+            width: 100%;
+            padding: 12px;
+            background: #0a0a1a;
+            border: 1px solid #2c3e3e;
+            border-radius: 20px;
+            color: white;
+            margin-bottom: 12px;
+        }
+        button {
+            background: #00ff88;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-right: 8px;
+            margin-bottom: 8px;
+        }
+        button.danger { background: #ff3366; color: white; }
+        .grid-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+        .item-card {
+            background: #0e0e1a;
+            border-radius: 20px;
+            padding: 16px;
+            border: 1px solid #2c3e3e;
+        }
+        .item-card:hover { border-color: #00ff88; }
+        .item-title { font-weight: bold; color: #00ff88; }
+        .pass-row {
+            background: #00000055;
+            border-radius: 14px;
+            padding: 8px;
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .small-btn { background: #2c3e3e; padding: 4px 12px; font-size: 12px; margin: 0; }
+        .empty { text-align: center; padding: 40px; color: #aaa; }
+        footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1>🔐 Z-PASSWORD</h1>
+        <h2>➕ Tambah Password Baru</h2>
+        <input type="text" id="siteName" placeholder="Nama Website (contoh: Gmail, TikTok, Instagram)">
+        <input type="text" id="username" placeholder="Username / Email">
+        <input type="password" id="password" placeholder="Password">
+        <button id="genPassBtn">🔑 Generate Password Acak</button>
+        <button id="savePassBtn">💾 Simpan Password</button>
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center;">
+            <h2>🔐 Daftar Password Tersimpan</h2>
+            <div>
+                <button id="exportPassBtn" class="danger">📤 Export JSON</button>
+                <button id="deleteAllPassBtn" class="danger">🗑️ Hapus Semua</button>
+            </div>
+        </div>
+        <div id="passList" class="grid-list"><div class="empty">🔐 Belum ada password. Tambahkan sekarang!</div></div>
+    </div>
+    <footer>🔐 Password Manager · Data tersimpan permanen di browser</footer>
+</div>
+
+<script>
+    let db = null;
+    const DB_NAME = 'ZPasswordDB';
+    const STORE = 'passwords';
+
+    function openDB() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onerror = () => reject(req.error);
+            req.onsuccess = () => { db = req.result; resolve(); };
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+            };
+        });
+    }
+
+    async function savePassword(pwd) {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(pwd);
+        return new Promise(r => tx.oncomplete = r);
+    }
+
+    async function getAllPasswords() {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        return new Promise(r => req.onsuccess = () => r(req.result || []));
+    }
+
+    async function deletePassword(id) {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        return new Promise(r => tx.oncomplete = r);
+    }
+
+    async function deleteAllPasswords() {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).clear();
+        return new Promise(r => tx.oncomplete = r);
+    }
+
+    function escapeHtml(s) { return s ? String(s).replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m])) : ''; }
+    function formatRupiah(angka) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka); }
+
+    async function renderPasswords() {
+        const items = await getAllPasswords();
+        const container = document.getElementById('passList');
+        if (!items.length) { container.innerHTML = '<div class="empty">🔐 Belum ada password</div>'; return; }
+        const sorted = [...items].reverse();
+        container.innerHTML = sorted.map(p => `
+            <div class="item-card">
+                <div class="item-title">🌐 ${escapeHtml(p.site)}</div>
+                <div>👤 ${escapeHtml(p.user)}</div>
+                <div class="pass-row">
+                    <span id="pass-${p.id}" style="font-family:monospace;">••••••••</span>
+                    <div>
+                        <button class="small-btn" onclick="togglePass('${p.id}', '${escapeHtml(p.pass)}')">👁️</button>
+                        <button class="small-btn" onclick="copyPass('${escapeHtml(p.pass)}')">📋</button>
+                        <button class="small-btn" onclick="deletePassById('${p.id}')">🗑️</button>
+                    </div>
+                </div>
+                <div style="font-size: 11px; color: #888;">📅 ${p.date}</div>
+            </div>
+        `).join('');
+    }
+
+    window.togglePass = (id, pass) => { const span = document.getElementById(`pass-${id}`); span.innerText = span.innerText === '••••••••' ? pass : '••••••••'; };
+    window.copyPass = (text) => { navigator.clipboard.writeText(text); alert('✅ Password disalin!'); };
+    window.deletePassById = async (id) => { if (confirm('Hapus password ini?')) { await deletePassword(id); await renderPasswords(); } };
+
+    document.getElementById('genPassBtn').onclick = () => {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+        let pwd = '';
+        for (let i = 0; i < 12; i++) pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+        document.getElementById('password').value = pwd;
+        alert('✅ Password acak dibuat!');
+    };
+
+    document.getElementById('savePassBtn').onclick = async () => {
+        const site = document.getElementById('siteName').value.trim();
+        const user = document.getElementById('username').value.trim();
+        const pass = document.getElementById('password').value.trim();
+        if (!site || !user || !pass) return alert('⚠️ Semua field harus diisi!');
+        await savePassword({ id: Date.now().toString(), site, user, pass, date: new Date().toLocaleDateString('id-ID') });
+        alert('✅ Password tersimpan!');
+        document.getElementById('siteName').value = '';
+        document.getElementById('username').value = '';
+        document.getElementById('password').value = '';
+        await renderPasswords();
+    };
+
+    document.getElementById('exportPassBtn').onclick = async () => {
+        const all = await getAllPasswords();
+        if (!all.length) return alert('Tidak ada password untuk diexport');
+        const exportData = all.map(p => ({ website: p.site, username: p.user, password: p.pass, tanggal: p.date }));
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `passwords_${Date.now()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        alert('📁 File JSON berhasil diunduh! Simpan di tempat aman.');
+    };
+
+    document.getElementById('deleteAllPassBtn').onclick = async () => {
+        if (confirm('⚠️ HAPUS SEMUA PASSWORD? Tidak bisa dikembalikan!')) {
+            await deleteAllPasswords();
+            await renderPasswords();
+            alert('Semua password telah dihapus');
+        }
+    };
+
+    openDB().then(async () => {
+        await renderPasswords();
+    }).catch(() => alert('Gunakan Chrome/Edge biasa, jangan mode private/incognito'));
+</script>
+</body>
+</html>

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Whiteboard Mini · Menu Pilihan</title>
+    <style>
+        * {
+            user-select: none;
+            touch-action: none;
+        }
+        body {
+            background: linear-gradient(135deg, #0a0f1e, #0a1a2a);
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background: #1a1a2e;
+            border-radius: 24px;
+            padding: 20px;
+            border: 1px solid #00ff88;
+        }
+        canvas {
+            background: white;
+            border-radius: 16px;
+            display: block;
+            margin: 0 auto;
+            cursor: crosshair;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            width: 100%;
+            height: auto;
+        }
+        .menu-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        .menu-btn {
+            background: #2c3e3e;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 12px;
+            color: white;
+        }
+        .menu-btn.active {
+            background: #00ff88;
+            color: #000;
+        }
+        .menu-btn.danger { background: #ff3366; color: white; }
+        .menu-btn.warning { background: #ffaa44; color: #000; }
+        .sub-menu {
+            background: #0a0a1a;
+            border-radius: 40px;
+            padding: 8px 16px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+        .sub-menu.hidden { display: none; }
+        .color-option {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #fff;
+        }
+        .size-value {
+            color: #00ff88;
+            font-weight: bold;
+            min-width: 35px;
+            text-align: center;
+        }
+        footer {
+            text-align: center;
+            margin-top: 15px;
+            color: #888;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <canvas id="whiteboard" width="400" height="250"></canvas>
+    
+    <!-- Menu Utama -->
+    <div class="menu-bar">
+        <button id="menuColorBtn" class="menu-btn">🎨 Warna</button>
+        <button id="menuBrushBtn" class="menu-btn">✏️ Ukuran Kuas</button>
+        <button id="menuModeBtn" class="menu-btn active">🖌️ Mode</button>
+        <button id="undoBtn" class="menu-btn warning">↩️ Undo</button>
+        <button id="clearBtn" class="menu-btn danger">🗑️ Clear</button>
+        <button id="downloadBtn" class="menu-btn">💾 Download</button>
+    </div>
+    
+    <!-- Sub Menu Warna (hidden by default) -->
+    <div id="subMenuColor" class="sub-menu hidden">
+        <div class="color-option" style="background:#000000" data-color="#000000"></div>
+        <div class="color-option" style="background:#ff0000" data-color="#ff0000"></div>
+        <div class="color-option" style="background:#00ff00" data-color="#00ff00"></div>
+        <div class="color-option" style="background:#0000ff" data-color="#0000ff"></div>
+        <div class="color-option" style="background:#ffff00" data-color="#ffff00"></div>
+        <div class="color-option" style="background:#ff00ff" data-color="#ff00ff"></div>
+        <div class="color-option" style="background:#00ffff" data-color="#00ffff"></div>
+        <div class="color-option" style="background:#ff8800" data-color="#ff8800"></div>
+        <div class="color-option" style="background:#ffffff" data-color="#ffffff"></div>
+        <input type="color" id="customColor" value="#000000" style="width:40px; height:40px; border-radius:50%; cursor:pointer;">
+    </div>
+    
+    <!-- Sub Menu Ukuran Kuas (hidden by default) -->
+    <div id="subMenuBrush" class="sub-menu hidden">
+        <button id="sizeMinus" style="background:#2c3e3e; color:white; border:none; padding:5px 12px; border-radius:30px;">-</button>
+        <span class="size-value" id="brushSize">5</span>
+        <button id="sizePlus" style="background:#2c3e3e; color:white; border:none; padding:5px 12px; border-radius:30px;">+</button>
+    </div>
+    
+    <!-- Sub Menu Mode (hidden by default) -->
+    <div id="subMenuMode" class="sub-menu">
+        <button id="modeDraw" class="menu-btn active">✏️ Draw</button>
+        <button id="modeText" class="menu-btn">📝 Teks</button>
+        <button id="modeEraser" class="menu-btn">🧽 Eraser</button>
+    </div>
+    
+    <footer>🎨 Klik menu untuk pilih | 📝 Teks: klik canvas → tulis | ✋ Teks bisa digerakin</footer>
+</div>
+
+<script>
+    const canvas = document.getElementById('whiteboard');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 400;
+    canvas.height = 250;
+    
+    // History
+    let history = [];
+    let historyIndex = -1;
+    
+    function saveState() {
+        history = history.slice(0, historyIndex + 1);
+        history.push(canvas.toDataURL());
+        if (history.length > 50) history.shift();
+        historyIndex = history.length - 1;
+    }
+    
+    function loadState(dataURL) {
+        const img = new Image();
+        img.onload = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            loadTextsFromCanvas();
+        };
+        img.src = dataURL;
+    }
+    
+    function undo() {
+        if (historyIndex > 0) {
+            historyIndex--;
+            loadState(history[historyIndex]);
+        } else alert('Tidak ada lagi yang bisa di-undo');
+    }
+    
+    function clearCanvas() {
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        texts = [];
+        saveState();
+        renderTexts();
+    }
+    
+    // Text objects
+    let texts = [];
+    let selectedTextIndex = -1;
+    let isDraggingText = false;
+    let dragOffsetX = 0, dragOffsetY = 0;
+    let currentMode = 'draw';
+    let currentColor = '#000000';
+    let brushSize = 5;
+    let eraserMode = false;
+    
+    function renderTexts() {
+        texts.forEach(t => {
+            ctx.font = `${t.size}px Arial`;
+            ctx.fillStyle = t.color;
+            ctx.fillText(t.text, t.x, t.y);
+        });
+    }
+    
+    function loadTextsFromCanvas() {
+        renderTexts();
+    }
+    
+    function addText(x, y) {
+        const text = prompt('Masukkan teks:', 'Teks');
+        if (text && text.trim()) {
+            texts.push({
+                text: text,
+                x: x,
+                y: y,
+                size: brushSize * 3,
+                color: currentColor
+            });
+            renderTexts();
+            saveState();
+        }
+    }
+    
+    function hitTestText(x, y) {
+        for (let i = texts.length - 1; i >= 0; i--) {
+            const t = texts[i];
+            ctx.font = `${t.size}px Arial`;
+            const metrics = ctx.measureText(t.text);
+            const width = metrics.width;
+            const height = t.size;
+            if (x >= t.x && x <= t.x + width && y >= t.y - height && y <= t.y) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    
+    function deleteText(index) {
+        if (index >= 0 && index < texts.length) {
+            texts.splice(index, 1);
+            renderTexts();
+            saveState();
+        }
+    }
+    
+    function editText(index) {
+        if (index >= 0 && index < texts.length) {
+            const newText = prompt('Edit teks:', texts[index].text);
+            if (newText && newText.trim()) {
+                texts[index].text = newText;
+                renderTexts();
+                saveState();
+            }
+        }
+    }
+    
+    // Warna
+    document.querySelectorAll('.color-option').forEach(opt => {
+        opt.onclick = () => {
+            currentColor = opt.getAttribute('data-color');
+            ctx.strokeStyle = currentColor;
+            ctx.fillStyle = currentColor;
+            document.getElementById('customColor').value = currentColor;
+        };
+    });
+    document.getElementById('customColor').onchange = (e) => {
+        currentColor = e.target.value;
+        ctx.strokeStyle = currentColor;
+        ctx.fillStyle = currentColor;
+    };
+    
+    // Ukuran kuas
+    document.getElementById('sizeMinus').onclick = () => {
+        brushSize = Math.max(1, brushSize - 1);
+        document.getElementById('brushSize').innerText = brushSize;
+        ctx.lineWidth = brushSize;
+    };
+    document.getElementById('sizePlus').onclick = () => {
+        brushSize = Math.min(50, brushSize + 1);
+        document.getElementById('brushSize').innerText = brushSize;
+        ctx.lineWidth = brushSize;
+    };
+    
+    // Mode
+    document.getElementById('modeDraw').onclick = () => {
+        currentMode = 'draw';
+        eraserMode = false;
+        document.getElementById('modeDraw').classList.add('active');
+        document.getElementById('modeText').classList.remove('active');
+        document.getElementById('modeEraser').classList.remove('active');
+        ctx.strokeStyle = currentColor;
+    };
+    document.getElementById('modeText').onclick = () => {
+        currentMode = 'text';
+        eraserMode = false;
+        document.getElementById('modeText').classList.add('active');
+        document.getElementById('modeDraw').classList.remove('active');
+        document.getElementById('modeEraser').classList.remove('active');
+    };
+    document.getElementById('modeEraser').onclick = () => {
+        currentMode = 'draw';
+        eraserMode = true;
+        ctx.strokeStyle = '#ffffff';
+        document.getElementById('modeEraser').classList.add('active');
+        document.getElementById('modeDraw').classList.remove('active');
+        document.getElementById('modeText').classList.remove('active');
+    };
+    
+    // Menu toggle
+    document.getElementById('menuColorBtn').onclick = () => {
+        document.getElementById('subMenuColor').classList.toggle('hidden');
+        document.getElementById('subMenuBrush').classList.add('hidden');
+        document.getElementById('subMenuMode').classList.add('hidden');
+    };
+    document.getElementById('menuBrushBtn').onclick = () => {
+        document.getElementById('subMenuBrush').classList.toggle('hidden');
+        document.getElementById('subMenuColor').classList.add('hidden');
+        document.getElementById('subMenuMode').classList.add('hidden');
+    };
+    document.getElementById('menuModeBtn').onclick = () => {
+        document.getElementById('subMenuMode').classList.toggle('hidden');
+        document.getElementById('subMenuColor').classList.add('hidden');
+        document.getElementById('subMenuBrush').classList.add('hidden');
+    };
+    
+    // Drawing logic
+    let drawing = false;
+    let lastX = 0, lastY = 0;
+    
+    function getCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let cx, cy;
+        if (e.touches) { cx = e.touches[0].clientX; cy = e.touches[0].clientY; }
+        else { cx = e.clientX; cy = e.clientY; }
+        return { x: (cx - rect.left) * scaleX, y: (cy - rect.top) * scaleY };
+    }
+    
+    function onStart(e) {
+        e.preventDefault();
+        const { x, y } = getCoords(e);
+        
+        const hit = hitTestText(x, y);
+        if (hit !== -1 && currentMode !== 'text') {
+            selectedTextIndex = hit;
+            isDraggingText = true;
+            dragOffsetX = x - texts[hit].x;
+            dragOffsetY = y - texts[hit].y;
+            return;
+        }
+        
+        if (currentMode === 'text') {
+            addText(x, y);
+            return;
+        }
+        
+        drawing = true;
+        lastX = x;
+        lastY = y;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+    }
+    
+    function onMove(e) {
+        e.preventDefault();
+        const { x, y } = getCoords(e);
+        
+        if (isDraggingText && selectedTextIndex !== -1) {
+            texts[selectedTextIndex].x = x - dragOffsetX;
+            texts[selectedTextIndex].y = y - dragOffsetY;
+            renderTexts();
+            return;
+        }
+        
+        if (!drawing) return;
+        
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        lastX = x;
+        lastY = y;
+    }
+    
+    function onEnd(e) {
+        if (isDraggingText && selectedTextIndex !== -1) {
+            isDraggingText = false;
+            selectedTextIndex = -1;
+            saveState();
+            return;
+        }
+        
+        if (drawing) {
+            drawing = false;
+            saveState();
+        }
+    }
+    
+    function onContext(e) {
+        e.preventDefault();
+        const { x, y } = getCoords(e);
+        const hit = hitTestText(x, y);
+        if (hit !== -1) {
+            const action = confirm('Hapus teks ini? OK = Hapus, Cancel = Edit');
+            if (action) deleteText(hit);
+            else editText(hit);
+        }
+    }
+    
+    canvas.addEventListener('mousedown', onStart);
+    canvas.addEventListener('mousemove', onMove);
+    canvas.addEventListener('mouseup', onEnd);
+    canvas.addEventListener('mouseleave', onEnd);
+    canvas.addEventListener('contextmenu', onContext);
+    
+    canvas.addEventListener('touchstart', onStart);
+    canvas.addEventListener('touchmove', onMove);
+    canvas.addEventListener('touchend', onEnd);
+    canvas.addEventListener('touchcancel', onEnd);
+    
+    document.getElementById('undoBtn').onclick = undo;
+    document.getElementById('clearBtn').onclick = () => { if(confirm('Hapus semua?')) clearCanvas(); };
+    document.getElementById('downloadBtn').onclick = () => {
+        const link = document.createElement('a');
+        link.download = 'whiteboard.png';
+        link.href = canvas.toDataURL();
+        link.click();
+    };
+    
+    // Default
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = brushSize;
+    ctx.strokeStyle = currentColor;
+    ctx.fillStyle = currentColor;
+    saveState();
+</script>
+</body>
+</html>

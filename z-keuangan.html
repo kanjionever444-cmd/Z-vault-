@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Z-Budget · Catatan Keuangan</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #0a0f1e, #0a1a2a);
+            font-family: 'Segoe UI', Arial, sans-serif;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #00ff88;
+            margin-bottom: 5px;
+        }
+        .sub {
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 24px;
+        }
+        .balance-card {
+            background: rgba(26, 26, 46, 0.95);
+            border-radius: 28px;
+            padding: 24px;
+            text-align: center;
+            margin-bottom: 24px;
+            border: 1px solid #00ff88;
+        }
+        .balance-label {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+        .balance-amount {
+            font-size: 48px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+        .stats {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+        .stat {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .stat-income {
+            color: #00ff88;
+        }
+        .stat-expense {
+            color: #ff6666;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #aaa;
+        }
+        .card {
+            background: rgba(26, 26, 46, 0.95);
+            border-radius: 24px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid #00ff88;
+        }
+        h2 {
+            color: #00ff88;
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+        .type-selector {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .type-btn {
+            flex: 1;
+            background: #1e2a3a;
+            text-align: center;
+            padding: 12px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .type-btn.income {
+            color: #00ff88;
+        }
+        .type-btn.expense {
+            color: #ff6666;
+        }
+        .type-btn.active {
+            background: #00ff88;
+            color: #000;
+        }
+        .type-btn.expense.active {
+            background: #ff6666;
+            color: #000;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            background: #0a0a1a;
+            border: 1px solid #2c3e3e;
+            border-radius: 16px;
+            color: white;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+        button {
+            background: #00ff88;
+            border: none;
+            padding: 12px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            font-size: 16px;
+            color: #000;
+        }
+        button.danger {
+            background: #ff3366;
+            color: white;
+        }
+        .transaction-list {
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .transaction-item {
+            background: #0e0e1a;
+            border-radius: 16px;
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid;
+        }
+        .transaction-income {
+            border-left-color: #00ff88;
+        }
+        .transaction-expense {
+            border-left-color: #ff6666;
+        }
+        .transaction-info {
+            flex: 1;
+        }
+        .transaction-name {
+            font-weight: bold;
+        }
+        .transaction-date {
+            font-size: 10px;
+            color: #888;
+        }
+        .transaction-amount {
+            font-weight: bold;
+            margin-right: 12px;
+        }
+        .amount-income {
+            color: #00ff88;
+        }
+        .amount-expense {
+            color: #ff6666;
+        }
+        .delete-trans {
+            background: none;
+            border: none;
+            color: #ff6666;
+            font-size: 20px;
+            cursor: pointer;
+            width: auto;
+            padding: 0 8px;
+        }
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+        footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>💰 Z-BUDGET</h1>
+    <div class="sub">Catatan Pemasukan & Pengeluaran</div>
+    
+    <div class="balance-card">
+        <div class="balance-label">💵 SALDO TOTAL</div>
+        <div class="balance-amount" id="totalBalance">Rp 0</div>
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-value stat-income" id="totalIncome">Rp 0</div>
+                <div class="stat-label">📈 Pemasukan</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value stat-expense" id="totalExpense">Rp 0</div>
+                <div class="stat-label">📉 Pengeluaran</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <h2>➕ Tambah Transaksi</h2>
+        <div class="type-selector">
+            <div class="type-btn income active" id="incomeBtn">📈 Pemasukan</div>
+            <div class="type-btn expense" id="expenseBtn">📉 Pengeluaran</div>
+        </div>
+        <input type="text" id="transName" placeholder="Keterangan (contoh: Gaji, Makan, Belanja)">
+        <input type="number" id="transAmount" placeholder="Jumlah (Rp)">
+        <button id="addBtn">✅ Tambah Transaksi</button>
+    </div>
+    
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h2>📋 Riwayat Transaksi</h2>
+            <button id="deleteAllBtn" class="danger" style="width: auto; padding: 8px 16px;">🗑️ Hapus Semua</button>
+        </div>
+        <div id="transactionList" class="transaction-list">
+            <div class="empty">💰 Belum ada transaksi. Tambahkan sekarang!</div>
+        </div>
+    </div>
+    <footer>Data tersimpan permanen di browser Anda (IndexedDB)</footer>
+</div>
+
+<script>
+    let db = null;
+    const DB_NAME = 'ZBudgetDB';
+    const STORE = 'transactions';
+    
+    function openDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, 1);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => { db = request.result; resolve(); };
+            request.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(STORE)) {
+                    db.createObjectStore(STORE, { keyPath: 'id' });
+                }
+            };
+        });
+    }
+    
+    async function saveTransaction(trans) {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(trans);
+        return new Promise(r => tx.oncomplete = r);
+    }
+    
+    async function getAllTransactions() {
+        const tx = db.transaction(STORE, 'readonly');
+        const request = tx.objectStore(STORE).getAll();
+        return new Promise(r => request.onsuccess = () => r(request.result || []));
+    }
+    
+    async function deleteTransaction(id) {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        return new Promise(r => tx.oncomplete = r);
+    }
+    
+    async function deleteAllTransactions() {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).clear();
+        return new Promise(r => tx.oncomplete = r);
+    }
+    
+    function formatRupiah(angka) {
+        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
+    }
+    
+    function escapeHtml(s) {
+        if (!s) return '';
+        return s.replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m]));
+    }
+    
+    let currentType = 'income';
+    
+    async function updateBalance() {
+        const transactions = await getAllTransactions();
+        let income = 0, expense = 0;
+        transactions.forEach(t => {
+            if (t.type === 'income') income += t.amount;
+            else expense += t.amount;
+        });
+        const balance = income - expense;
+        
+        document.getElementById('totalBalance').innerHTML = formatRupiah(balance);
+        document.getElementById('totalIncome').innerHTML = formatRupiah(income);
+        document.getElementById('totalExpense').innerHTML = formatRupiah(expense);
+    }
+    
+    async function renderTransactions() {
+        const transactions = await getAllTransactions();
+        const container = document.getElementById('transactionList');
+        
+        if (transactions.length === 0) {
+            container.innerHTML = '<div class="empty">💰 Belum ada transaksi. Tambahkan sekarang!</div>';
+            await updateBalance();
+            return;
+        }
+        
+        const sorted = [...transactions].reverse();
+        container.innerHTML = sorted.map(t => `
+            <div class="transaction-item transaction-${t.type}">
+                <div class="transaction-info">
+                    <div class="transaction-name">${escapeHtml(t.name)}</div>
+                    <div class="transaction-date">📅 ${t.date}</div>
+                </div>
+                <div class="transaction-amount ${t.type === 'income' ? 'amount-income' : 'amount-expense'}">
+                    ${t.type === 'income' ? '+' : '-'} ${formatRupiah(t.amount)}
+                </div>
+                <button class="delete-trans" onclick="deleteTransactionById('${t.id}')">🗑️</button>
+            </div>
+        `).join('');
+        await updateBalance();
+    }
+    
+    window.deleteTransactionById = async (id) => {
+        if (confirm('Hapus transaksi ini?')) {
+            await deleteTransaction(id);
+            await renderTransactions();
+        }
+    };
+    
+    async function addTransaction() {
+        const name = document.getElementById('transName').value.trim();
+        const amount = parseInt(document.getElementById('transAmount').value);
+        
+        if (!name) {
+            alert('Isi keterangan transaksi!');
+            return;
+        }
+        if (isNaN(amount) || amount <= 0) {
+            alert('Masukkan jumlah yang valid!');
+            return;
+        }
+        
+        const now = new Date();
+        const date = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        
+        const transaction = {
+            id: Date.now().toString(),
+            type: currentType,
+            name: name,
+            amount: amount,
+            date: date
+        };
+        
+        await saveTransaction(transaction);
+        alert('✅ Transaksi ditambahkan!');
+        
+        document.getElementById('transName').value = '';
+        document.getElementById('transAmount').value = '';
+        await renderTransactions();
+    }
+    
+    async function deleteAll() {
+        if (confirm('⚠️ HAPUS SEMUA TRANSAKSI? Tidak bisa dikembalikan!')) {
+            await deleteAllTransactions();
+            await renderTransactions();
+        }
+    }
+    
+    document.getElementById('incomeBtn').onclick = () => {
+        currentType = 'income';
+        document.getElementById('incomeBtn').classList.add('active');
+        document.getElementById('expenseBtn').classList.remove('active');
+    };
+    document.getElementById('expenseBtn').onclick = () => {
+        currentType = 'expense';
+        document.getElementById('expenseBtn').classList.add('active');
+        document.getElementById('incomeBtn').classList.remove('active');
+    };
+    
+    document.getElementById('addBtn').onclick = addTransaction;
+    document.getElementById('deleteAllBtn').onclick = deleteAll;
+    
+    document.getElementById('transAmount').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') addTransaction();
+    });
+    
+    openDB().then(async () => {
+        await renderTransactions();
+    }).catch(() => alert('Gunakan Chrome/Edge biasa, jangan mode private'));
+</script>
+</body>
+</html>
